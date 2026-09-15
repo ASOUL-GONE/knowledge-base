@@ -1,4 +1,3 @@
-```sql
 -- ============================================================
 -- KNOWLEDGE BASE DATABASE SCHEMA
 -- Multi-tenant SaaS with Granular Permissions & DOCX Processing
@@ -46,8 +45,8 @@ CREATE TABLE organization_groups (
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW(),
     
-    CONSTRAINT unique_tenant_slug UNIQUE (tenant_id, slug),
-    CONSTRAINT unique_external_id UNIQUE (external_id)
+    CONSTRAINT unique_org_groups_tenant_slug UNIQUE (tenant_id, slug),
+    CONSTRAINT unique_org_groups_external_id UNIQUE (external_id)
 );
 
 CREATE INDEX idx_org_groups_path ON organization_groups USING gist(path);
@@ -73,7 +72,7 @@ CREATE TABLE users (
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW(),
     
-    CONSTRAINT unique_tenant_email UNIQUE (tenant_id, email)
+    CONSTRAINT unique_users_tenant_email UNIQUE (tenant_id, email)
 );
 
 CREATE INDEX idx_users_tenant_email ON users(tenant_id, email);
@@ -92,7 +91,7 @@ CREATE TABLE user_groups (
     joined_at TIMESTAMP DEFAULT NOW(),
     metadata JSONB DEFAULT '{}',
     
-    CONSTRAINT unique_user_group UNIQUE (user_id, group_id)
+    CONSTRAINT unique_user_groups_user_group UNIQUE (user_id, group_id)
 );
 
 CREATE INDEX idx_user_groups_user ON user_groups(user_id);
@@ -125,7 +124,7 @@ CREATE TABLE articles (
     published_at TIMESTAMP,
     html_last_generated_at TIMESTAMP,
     
-    CONSTRAINT unique_tenant_slug UNIQUE (tenant_id, slug)
+    CONSTRAINT unique_articles_tenant_slug UNIQUE (tenant_id, slug)
 );
 
 CREATE INDEX idx_articles_tenant_status ON articles(tenant_id, status);
@@ -152,7 +151,7 @@ CREATE TABLE article_versions (
     change_message VARCHAR(500),
     created_at TIMESTAMP DEFAULT NOW(),
     
-    CONSTRAINT unique_article_version UNIQUE (article_id, version)
+    CONSTRAINT unique_article_versions_article_version UNIQUE (article_id, version)
 );
 
 CREATE INDEX idx_article_versions_article ON article_versions(article_id, version DESC);
@@ -170,7 +169,7 @@ CREATE TABLE article_group_permissions (
     granted_by INTEGER REFERENCES users(id),
     created_at TIMESTAMP DEFAULT NOW(),
     
-    CONSTRAINT unique_article_group_permission UNIQUE (article_id, group_id)
+    CONSTRAINT unique_article_group_permissions_article_group UNIQUE (article_id, group_id)
 );
 
 CREATE INDEX idx_article_group_permissions_article ON article_group_permissions(article_id);
@@ -188,7 +187,7 @@ CREATE TABLE article_user_permissions (
     granted_by INTEGER REFERENCES users(id),
     created_at TIMESTAMP DEFAULT NOW(),
     
-    CONSTRAINT unique_article_user_permission UNIQUE (article_id, user_id)
+    CONSTRAINT unique_article_user_permissions_article_user UNIQUE (article_id, user_id)
 );
 
 CREATE INDEX idx_article_user_permissions_article ON article_user_permissions(article_id);
@@ -206,8 +205,8 @@ CREATE TABLE tags (
     color VARCHAR(7),
     created_at TIMESTAMP DEFAULT NOW(),
     
-    CONSTRAINT unique_tenant_tag UNIQUE (tenant_id, name),
-    CONSTRAINT unique_tenant_slug UNIQUE (tenant_id, slug)
+    CONSTRAINT unique_tags_tenant_name UNIQUE (tenant_id, name),
+    CONSTRAINT unique_tags_tenant_slug UNIQUE (tenant_id, slug)
 );
 
 CREATE INDEX idx_tags_tenant ON tags(tenant_id);
