@@ -12,6 +12,8 @@ using FluentValidation;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services
+builder.Services.AddScoped<IDocxProcessor, DocxProcessor>();
+builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<IOrgStructureImporter, OrgStructureImporter>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddControllers();
@@ -76,6 +78,9 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddAuthorization();
+
+// DOCX Storage Path
+builder.Configuration["Files:StoragePath"] = Path.Combine(Directory.GetCurrentDirectory(), "..", "uploads");
 
 // Logging
 Log.Logger = new LoggerConfiguration()

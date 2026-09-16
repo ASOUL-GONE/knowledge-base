@@ -1,106 +1,358 @@
+using KnowledgeBase.Api.Data;
+using KnowledgeBase.Api.DTOs.Articles;
+using KnowledgeBase.Api.Models;
+using KnowledgeBase.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using KnowledgeBase.Api.Data;
-using KnowledgeBase.Api.Models;
 
 namespace KnowledgeBase.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "admin,global_admin")]
 public class ArticlesController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
+    private readonly IFileStorageService _fileStorage;
+    private readonly IDocxProcessor _docxProcessor;
+    private readonly ILogger<ArticlesController> _logger;
 
-    public ArticlesController(ApplicationDbContext context)
+    public ArticlesController(
+        ApplicationDbContext context,
+        IFileStorageService fileStorage,
+        IDocxProcessor docxProcessor,
+        ILogger<ArticlesController> logger)
     {
         _context = context;
+        _fileStorage = fileStorage;
+        _docxProcessor = docxProcessor;
+        _logger = logger;
     }
+
+    private int CurrentTenantId =>
+        int.Parse(User.FindFirst("tenantId")!.Value);
+
+    private int CurrentUserId =>
+        int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
 
     // GET: api/articles
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Article>>> GetArticles()
+    public async Task<ActionResult<List<ArticleResponseDto>>> GetArticles(string? status, string? category)
     {
-        return await _context.Articles.ToListAsync();
+        var query = _context.Articles
+            .Where(a => a.TenantId == CurrentTenantId && !a.IsDeleted)
+            .AsQueryable();
+
+        if (!string.IsNullOrEmpty(status))
+        {
+            query = query.Where(a => a.Status == status.ToLower());
+        }
+
+        if (!string.IsNullOrEmpty(category))
+        {
+            query = query.Where(a => a.Category == category);
+        }
+
+        var articles = await query
+            .OrderByDescending(a => a.UpdatedAt)
+            .ToListAsync();
+
+        return Ok(articles.Select(ToDto).ToList());
     }
 
     // GET: api/articles/5
     [HttpGet("{id}")]
-    public async Task<ActionResult<Article>> GetArticle(int id)
+    public async Task<ActionResult<ArticleResponseDto>> GetArticle(int id)
     {
-        var article = await _context.Articles.FindAsync(id);
+        var article = await _context.Articles
+            .FirstOrDefaultAsync(a => 
+                a.Id == id && 
+                a.TenantId == CurrentTenantId && 
+                !a.IsDeleted);
 
-        if (article == null)
-        {
-            return NotFound();
-        }
+        if (article == null) return NotFound();
 
-        return article;
+        // Increment view count
+        article.ViewCount++;
+        await _context.SaveChangesAsync();
+
+        return Ok(ToDto(article));
+    }
+
+    // GET: api/articles/by-slug/{slug}
+    [HttpGet("by-slug/{slug}")]
+    public async Task<ActionResult<ArticleResponseDto>> GetArticleBySlug(string slug)
+    {
+        var article = await _context.Articles
+            .FirstOrDefaultAsync(a => 
+                a.TenantId == CurrentTenantId && 
+                a.Slug.ToLower() == slug.ToLower() && 
+                !a.IsDeleted);
+
+        if (article == null) return NotFound();
+
+        // Increment view count
+        article.ViewCount++;
+        await _context.SaveChangesAsync();
+
+        return Ok(ToDto(article));
     }
 
     // POST: api/articles
     [HttpPost]
-    public async Task<ActionResult<Article>> PostArticle(Article article)
+    public async Task<ActionResult<ArticleResponseDto>> CreateArticle(CreateArticleDto dto)
     {
-        article.CreatedAt = DateTime.UtcNow;
-        article.UpdatedAt = DateTime.UtcNow;
+        // Validate slug uniqueness
+        var slugExists = await _context.Articles
+            .AnyAsync(a => 
+                a.TenantId == CurrentTenantId && 
+                a.Slug.ToLower() == dto.Slug.ToLower() && 
+                !a.IsDeleted);
+
+        if (slugExists)
+            return Conflict(new { message = "An article with this slug already exists." });
+
+        var article = new Article
+        {
+            TenantId = CurrentTenantId,
+            Title = dto.Title.Trim(),
+            Slug = dto.Slug.Trim().ToLower(),
+            ContentType = dto.ContentType,
+            Category = dto.Category?.Trim(),
+            Summary = dto.Summary?.Trim(),
+            Status = "draft",
+            Version = 1,
+            AuthorId = CurrentUserId,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
 
         _context.Articles.Add(article);
         await _context.SaveChangesAsync();
 
-        return CreatedAtAction(nameof(GetArticle), new { id = article.Id }, article);
+        return CreatedAtAction(nameof(GetArticle), new { id = article.Id }, ToDto(article));
     }
 
     // PUT: api/articles/5
     [HttpPut("{id}")]
-    public async Task<IActionResult> PutArticle(int id, Article article)
+    public async Task<IActionResult> UpdateArticle(int id, UpdateArticleDto dto)
     {
-        if (id != article.Id)
+        var article = await _context.Articles
+            .FirstOrDefaultAsync(a => 
+                a.Id == id && 
+                a.TenantId == CurrentTenantId && 
+                !a.IsDeleted);
+
+        if (article == null) return NotFound();
+
+        // Validate slug uniqueness if changed
+        if (dto.Slug != null && dto.Slug.ToLower() != article.Slug.ToLower())
         {
-            return BadRequest();
+            var slugExists = await _context.Articles
+                .AnyAsync(a => 
+                    a.TenantId == CurrentTenantId && 
+                    a.Slug.ToLower() == dto.Slug.ToLower() && 
+                    !a.IsDeleted);
+
+            if (slugExists)
+                return Conflict(new { message = "Another article already has this slug." });
+
+            article.Slug = dto.Slug.Trim().ToLower();
         }
 
+        if (dto.Title != null) article.Title = dto.Title.Trim();
+        if (dto.ContentType != null) article.ContentType = dto.ContentType;
+        if (dto.Category != null) article.Category = dto.Category.Trim();
+        if (dto.Summary != null) article.Summary = dto.Summary.Trim();
+        
         article.UpdatedAt = DateTime.UtcNow;
-
-        _context.Entry(article).State = EntityState.Modified;
-
-        try
-        {
-            await _context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            if (!ArticleExists(id))
-            {
-                return NotFound();
-            }
-            else
-            {
-                throw;
-            }
-        }
-
-        return NoContent();
-    }
-
-    // DELETE: api/articles/5
-    [HttpDelete("{id}")]
-    public async Task<IActionResult> DeleteArticle(int id)
-    {
-        var article = await _context.Articles.FindAsync(id);
-
-        if (article == null)
-        {
-            return NotFound();
-        }
-
-        _context.Articles.Remove(article);
         await _context.SaveChangesAsync();
 
         return NoContent();
     }
 
-    private bool ArticleExists(int id)
+    // DELETE: api/articles/5 (soft delete)
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> DeleteArticle(int id)
     {
-        return _context.Articles.Any(e => e.Id == id);
+        var article = await _context.Articles
+            .FirstOrDefaultAsync(a => 
+                a.Id == id && 
+                a.TenantId == CurrentTenantId);
+
+        if (article == null) return NotFound();
+
+        // Soft delete
+        article.IsDeleted = true;
+        article.SoftDeletedAt = DateTime.UtcNow;
+        article.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return NoContent();
     }
+
+    // PATCH: api/articles/5/restore (restore soft-deleted article)
+    [HttpPatch("{id}/restore")]
+    public async Task<IActionResult> RestoreArticle(int id)
+    {
+        var article = await _context.Articles
+            .FirstOrDefaultAsync(a => 
+                a.Id == id && 
+                a.TenantId == CurrentTenantId && 
+                a.IsDeleted);
+
+        if (article == null) return NotFound();
+
+        article.IsDeleted = false;
+        article.SoftDeletedAt = null;
+        article.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // POST: api/articles/upload
+    [HttpPost("upload")]
+    [Authorize(Roles = "admin,global_admin")]
+    public async Task<ActionResult<ArticleResponseDto>> UploadDocument([FromForm] int articleId, [FromForm] IFormFile documentFile)
+    {
+        // Validate file
+        if (documentFile == null || documentFile.Length == 0)
+            return BadRequest(new { message = "No file uploaded." });
+
+        if (!Path.GetExtension(documentFile.FileName).Equals(".docx", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { message = "Only .docx files are allowed." });
+
+        if (documentFile.Length > 10_485_760) // 10MB limit
+            return BadRequest(new { message = "File size exceeds 10MB limit." });
+
+        // Get the article
+        var article = await _context.Articles
+            .FirstOrDefaultAsync(a => 
+                a.Id == articleId && 
+                a.TenantId == CurrentTenantId && 
+                !a.IsDeleted);
+
+        if (article == null) return NotFound();
+
+        // Compute checksum before saving
+        var checksum = await ComputeFileChecksumAsync(documentFile);
+
+        // Skip processing if file hasn't changed (checksum matches)
+        if (article.DocxChecksum == checksum)
+        {
+            _logger.LogInformation("File unchanged for article {ArticleId}. Skipping reprocessing.", articleId);
+        }
+        else
+        {
+            // Process DOCX to HTML
+            var html = await ProcessDocxFileAsync(articleId, documentFile);
+
+            // Update article
+            article.HtmlContentCache = html;
+            article.HtmlLastGeneratedAt = DateTime.UtcNow;
+        }
+
+        // Save file to disk
+        var fileName = $"{Guid.NewGuid()}_{documentFile.FileName}";
+        var relativePath = await _fileStorage.SaveFileAsync(documentFile, $"articles/{articleId}", fileName);
+
+        // Update article with file info and checksum
+        article.DocxFilePath = relativePath;
+        article.DocxChecksum = checksum;
+        article.ContentType = "docx";
+        article.UpdatedAt = DateTime.UtcNow;
+
+        // Increment version if this is a content change
+        if (article.DocxChecksum != checksum)
+        {
+            article.Version++;
+        }
+
+        await _context.SaveChangesAsync();
+
+        return Ok(ToDto(article));
+    }
+
+    // DELETE: api/articles/{id}/document
+    [HttpDelete("{id}/document")]
+    [Authorize(Roles = "admin,global_admin")]
+    public async Task<IActionResult> DeleteDocument(int id)
+    {
+        var article = await _context.Articles
+            .FirstOrDefaultAsync(a => 
+                a.Id == id && 
+                a.TenantId == CurrentTenantId);
+
+        if (article == null) return NotFound();
+
+        // Delete the file from disk
+        if (!string.IsNullOrEmpty(article.DocxFilePath))
+        {
+            await _fileStorage.DeleteFileAsync(article.DocxFilePath);
+        }
+
+        // Clear article file fields
+        article.DocxFilePath = null;
+        article.DocxChecksum = null;
+        article.HtmlContentCache = null;
+        article.HtmlLastGeneratedAt = null;
+        article.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    #region Helpers
+
+    private async Task<string> ProcessDocxFileAsync(int articleId, IFormFile file)
+    {
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var html = await _docxProcessor.ExtractHtmlFromDocxAsync(stream, file.FileName);
+
+            _logger.LogInformation("HTML extracted for article {ArticleId}: {Chars} characters", articleId, html.Length);
+            return html;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to process DOCX for article {ArticleId}", articleId);
+            throw;
+        }
+    }
+
+    private async Task<string> ComputeFileChecksumAsync(IFormFile file)
+    {
+        await using var stream = file.OpenReadStream();
+        var memoryStream = new MemoryStream();
+        await stream.CopyToAsync(memoryStream);
+        memoryStream.Position = 0;
+
+        return await _docxProcessor.ComputeChecksumAsync(memoryStream);
+    }
+
+    private static ArticleResponseDto ToDto(Article article) => new()
+    {
+        Id = article.Id,
+        Title = article.Title,
+        Slug = article.Slug,
+        ContentType = article.ContentType,
+        Summary = article.Summary,
+        Category = article.Category ?? string.Empty,
+        Status = article.Status,
+        Version = article.Version,
+        ViewCount = article.ViewCount,
+        TenantId = article.TenantId,
+        AuthorId = article.AuthorId,
+        CreatedAt = article.CreatedAt,
+        UpdatedAt = article.UpdatedAt,
+        PublishedAt = article.PublishedAt,
+        HtmlLastGeneratedAt = article.HtmlLastGeneratedAt,
+        HtmlContentCache = article.HtmlContentCache,
+        IsDeleted = article.IsDeleted
+    };
+
+    #endregion
 }
