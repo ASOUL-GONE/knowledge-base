@@ -37,7 +37,7 @@ export default function Header() {
           {/* Logo & Nav */}
           <div className="flex items-center">
             <Link to="/articles" className="text-xl font-bold text-purple-600">
-              Knowledge Base
+              BASED
             </Link>
             
             {(isAdmin || isGlobalAdmin) && (

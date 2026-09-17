@@ -35,7 +35,7 @@ public class UsersController : ControllerBase
     public async Task<ActionResult<IEnumerable<UserResponseDto>>> GetUsers()
     {
         var users = await _context.Users
-            .Where(u => u.TenantId == CurrentTenantId)
+            .Where(u => u.TenantId == CurrentTenantId && u.IsActive)
             .Select(u => ToDto(u))
             .ToListAsync();
 

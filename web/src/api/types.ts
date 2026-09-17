@@ -56,3 +56,26 @@ export interface AuthResponse {
   refreshToken?: string;
   expiresAt: number;
 }
+
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+  role: 'global_admin' | 'group_admin' | 'member';
+  groupCount?: number;
+}
+
+export interface GroupTreeNode {
+  id: number;
+  name: string;
+  slug?: string;
+  parentId?: number;
+  parentGroupId?: number;
+  children?: GroupTreeNode[];
+  metadataJson?: string;
+}
+
+export interface ApiResponse<T> {
+  data: T;
+  message?: string;
+}

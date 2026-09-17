@@ -7,6 +7,7 @@ import LoginPage from './pages/auth/LoginPage';
 import ArticleList from './pages/articles/ArticleList';
 import ArticleView from './pages/articles/ArticleView';
 import GlobalAdminDashboard from './pages/admin/AdminDashboard';
+import UserManagement from './pages/admin/UserManagement';
 import GroupTreeManager from './pages/admin/GroupTreeManager';
 import { useAuthStore } from './stores/authStore';
 
@@ -54,6 +55,7 @@ function App() {
             }
           >
             <Route index element={<GroupTreeManager />} />
+            <Route path="users" element={<UserManagement />} />
           </Route>
           <Route
             path="/admin/group/*"

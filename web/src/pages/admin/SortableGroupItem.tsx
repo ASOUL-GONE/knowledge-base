@@ -114,7 +114,7 @@ export default function SortableGroupItem({ group, depth, expandedIds, toggleExp
             disabled={isDeleting}
             className="px-2 py-1 text-xs text-red-600 border border-red-200 rounded hover:bg-red-50 disabled:opacity-50"
           >
-            {isDeleting ? '...' : 'Del'}
+            {isDeleting ? '...' : 'Delete'}
           </button>
         </div>
       </div>
