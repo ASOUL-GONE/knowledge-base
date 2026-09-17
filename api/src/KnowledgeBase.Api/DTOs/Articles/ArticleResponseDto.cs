@@ -19,4 +19,5 @@ public class ArticleResponseDto
     public DateTime? HtmlLastGeneratedAt { get; set; }
     public string? HtmlContentCache { get; set; }
     public bool IsDeleted { get; set; }
+    public string[]? Tags { get; set; }
 }

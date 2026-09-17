@@ -12,6 +12,7 @@ using FluentValidation;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services
+builder.Services.AddScoped<ISearchService, SearchService>();
 builder.Services.AddScoped<IPermissionService, PermissionService>();
 builder.Services.AddScoped<IDocxProcessor, DocxProcessor>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
