@@ -17,16 +17,19 @@ public class ArticlesController : ControllerBase
     private readonly IFileStorageService _fileStorage;
     private readonly IDocxProcessor _docxProcessor;
     private readonly ILogger<ArticlesController> _logger;
+    private readonly IPermissionService _permissionService;
 
     public ArticlesController(
         ApplicationDbContext context,
         IFileStorageService fileStorage,
         IDocxProcessor docxProcessor,
+        IPermissionService permissionService,
         ILogger<ArticlesController> logger)
     {
         _context = context;
         _fileStorage = fileStorage;
         _docxProcessor = docxProcessor;
+        _permissionService = permissionService;
         _logger = logger;
     }
 
@@ -36,12 +39,15 @@ public class ArticlesController : ControllerBase
     private int CurrentUserId =>
         int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
 
+
     // GET: api/articles
     [HttpGet]
     public async Task<ActionResult<List<ArticleResponseDto>>> GetArticles(string? status, string? category)
     {
-        var query = _context.Articles
-            .Where(a => a.TenantId == CurrentTenantId && !a.IsDeleted)
+        // Start with user's visible articles
+        var currentUserId = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value!);
+        
+        var query = _permissionService.GetVisibleArticlesForUser(_context, CurrentTenantId, currentUserId)
             .AsQueryable();
 
         if (!string.IsNullOrEmpty(status))
