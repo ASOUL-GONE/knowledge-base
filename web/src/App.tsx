@@ -1,0 +1,73 @@
+// web/src/App.tsx
+import { useEffect, useState } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom'; // No BrowserRouter!
+import Header from './components/layout/Header';
+import ProtectedRoute from './components/layout/ProtectedRoute';
+import LoginPage from './pages/auth/LoginPage';
+import ArticleList from './pages/articles/ArticleList';
+import ArticleView from './pages/articles/ArticleView';
+import GlobalAdminDashboard from './pages/admin/AdminDashboard';
+import GroupTreeManager from './pages/admin/GroupTreeManager';
+import { useAuthStore } from './stores/authStore';
+
+function App() {
+  const { checkAuth, isAuthenticated } = useAuthStore();
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function initAuth() {
+      await checkAuth();
+      setLoading(false);
+    }
+    initAuth();
+  }, [checkAuth]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <LoginPage />;
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Header />
+      
+      <main>
+        <Routes>
+          <Route path="/articles" element={<ArticleList />} />
+          <Route path="/articles/:id" element={<ArticleView />} />
+          <Route
+            path="/admin/global/*"
+            element={
+              <ProtectedRoute require="global_admin">
+                <GlobalAdminDashboard />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<GroupTreeManager />} />
+          </Route>
+          <Route
+            path="/admin/group/*"
+            element={
+              <ProtectedRoute require={['admin', 'global_admin']}>
+                <div className="p-8">Group Admin Dashboard (coming soon)</div>
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/" element={<Navigate to="/articles" replace />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
+
+export default App;

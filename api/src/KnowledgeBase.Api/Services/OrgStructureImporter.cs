@@ -33,21 +33,32 @@ public class OrgStructureImporter : IOrgStructureImporter
 
         return result;
     }
-
     private async Task HandleOverrideMode(int tenantId, ImportResult result)
     {
         var existingGroups = await _context.OrganizationGroups
             .Where(g => g.TenantId == tenantId)
+            .Include(g => g.UserGroups) 
+            .Include(g => g.ParentGroup) 
             .ToListAsync();
 
         foreach (var group in existingGroups)
         {
-            var assignments = await _context.UserGroups
-                .Where(ug => ug.GroupId == group.Id)
-                .ToListAsync();
-            _context.UserGroups.RemoveRange(assignments);
-            result.GroupsDeleted += assignments.Count;
+            group.ParentGroupId = null;
+        }
 
+        foreach (var group in existingGroups)
+        {
+            if (group.UserGroups.Any())
+            {
+                _context.UserGroups.RemoveRange(group.UserGroups);
+                result.GroupsDeleted += group.UserGroups.Count;
+            }
+        }
+
+        await _context.SaveChangesAsync();
+
+        foreach (var group in existingGroups)
+        {
             _context.OrganizationGroups.Remove(group);
             result.GroupsDeleted++;
         }
