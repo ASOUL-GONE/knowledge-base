@@ -1,5 +1,6 @@
 using KnowledgeBase.Api.Data;
 using KnowledgeBase.Api.DTOs.Users;
+using KnowledgeBase.Api.DTOs.Groups;
 using KnowledgeBase.Api.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -36,7 +37,29 @@ public class UsersController : ControllerBase
     {
         var users = await _context.Users
             .Where(u => u.TenantId == CurrentTenantId && u.IsActive)
-            .Select(u => ToDto(u))
+            .Include(u => u.UserGroups)          // ← Load UserGroup assignments
+            .ThenInclude(ug => ug.Group)     // ← Then load the actual Group
+            .Select(u => new UserResponseDto
+            {
+                Id = u.Id,
+                Email = u.Email,
+                Name = u.Name,
+                Role = u.Role,
+                IsActive = u.IsActive,
+                TenantId = u.TenantId,
+                CreatedAt = u.CreatedAt,
+                LastLogin = u.LastLogin,
+                Groups = u.UserGroups.Select(ug => new KnowledgeBase.Api.DTOs.Groups.GroupResponseDto
+                {
+                    Id = ug.Group.Id,
+                    Name = ug.Group.Name,
+                    ParentGroupId = ug.Group.ParentGroupId,
+                    TenantId = ug.Group.TenantId,
+                    MetadataJson = ug.Group.Metadata,
+                    CreatedAt = ug.Group.CreatedAt,
+                    UpdatedAt = ug.Group.UpdatedAt
+                }).ToList()
+            })
             .ToListAsync();
 
         return Ok(users);
@@ -47,11 +70,35 @@ public class UsersController : ControllerBase
     public async Task<ActionResult<UserResponseDto>> GetUser(int id)
     {
         var user = await _context.Users
+            .Include(u => u.UserGroups)
+            .ThenInclude(ug => ug.Group)
             .FirstOrDefaultAsync(u => u.Id == id && u.TenantId == CurrentTenantId);
 
         if (user == null) return NotFound();
 
-        return ToDto(user);
+        var dto = new UserResponseDto
+        {
+            Id = user.Id,
+            Email = user.Email,
+            Name = user.Name,
+            Role = user.Role,
+            IsActive = user.IsActive,
+            TenantId = user.TenantId,
+            CreatedAt = user.CreatedAt,
+            LastLogin = user.LastLogin,
+            Groups = user.UserGroups.Select(ug => new KnowledgeBase.Api.DTOs.Groups.GroupResponseDto
+            {
+                Id = ug.Group.Id,
+                Name = ug.Group.Name,
+                ParentGroupId = ug.Group.ParentGroupId,
+                TenantId = ug.Group.TenantId,
+                MetadataJson = ug.Group.Metadata,
+                CreatedAt = ug.Group.CreatedAt,
+                UpdatedAt = ug.Group.UpdatedAt
+            }).ToList()
+        };
+
+        return dto;
     }
 
     // POST: api/users

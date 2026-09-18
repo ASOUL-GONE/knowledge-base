@@ -1,5 +1,6 @@
 using KnowledgeBase.Api.Data;
 using KnowledgeBase.Api.DTOs.Groups;
+using KnowledgeBase.Api.DTOs.Users;
 using KnowledgeBase.Api.Services;
 using KnowledgeBase.Api.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -124,6 +125,44 @@ public class GroupsController : ControllerBase
                 CreatedAt = group.CreatedAt,
                 UpdatedAt = group.UpdatedAt
             });
+    }
+
+    // PUT: api/groups/5/groups (Bulk group assignment - replaces all existing groups)
+    [HttpPut("{id}/groups")]
+    [Authorize(Roles = "admin,global_admin")]
+    public async Task<IActionResult> UpdateUserGroups(int id, [FromBody] UpdateUserGroupsDto dto)
+    {
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.Id == id && u.TenantId == CurrentTenantId);
+
+        if (user == null) return NotFound();
+
+        // Remove ALL existing group assignments
+        var existingAssignments = await _context.UserGroups
+            .Where(ug => ug.UserId == id)
+            .ToListAsync();
+        _context.UserGroups.RemoveRange(existingAssignments);
+
+        // Add new assignments
+        foreach (var groupId in dto.GroupIds)
+        {
+            // Validate group exists
+            var groupExists = await _context.OrganizationGroups
+                .AnyAsync(g => g.Id == groupId && g.TenantId == CurrentTenantId);
+            
+            if (!groupExists) continue; // Skip invalid groups
+            
+            var assignment = new UserGroup
+            {
+                UserId = id,
+                GroupId = groupId
+            };
+            _context.UserGroups.Add(assignment);
+        }
+
+        await _context.SaveChangesAsync();
+
+        return NoContent();
     }
 
     // PUT: api/groups/5

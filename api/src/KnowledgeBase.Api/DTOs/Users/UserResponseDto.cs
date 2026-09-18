@@ -10,4 +10,6 @@ public class UserResponseDto
     public int TenantId { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? LastLogin { get; set; }
+
+    public List<KnowledgeBase.Api.DTOs.Groups.GroupResponseDto> Groups { get; set; } = new();
 }

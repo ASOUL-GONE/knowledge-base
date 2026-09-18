@@ -67,4 +67,37 @@ public class AuthController : ControllerBase
         var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
         return Ok(new { email, role });
     }
+    // PUT: api/auth/change-password
+    [HttpPut("change-password")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
+    {
+        var userId = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+        
+        var user = await _context.Users.FindAsync(userId);
+        if (user == null) return NotFound();
+
+        // Verify current password
+        if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
+        {
+            return BadRequest(new { message = "Current password is incorrect." });
+        }
+
+        // Validate new password meets requirements
+        if (string.IsNullOrEmpty(dto.NewPassword) || dto.NewPassword.Length < 8)
+            return BadRequest(new { message = "New password must be at least 8 characters." });
+
+        // Check for complexity (uppercase, lowercase, digit)
+        if (!dto.NewPassword.Any(char.IsUpper) || !dto.NewPassword.Any(char.IsLower) || !dto.NewPassword.Any(char.IsDigit))
+            return BadRequest(new { message = "Password must contain uppercase, lowercase, and digit." });
+
+        // Prevent reusing same password
+        if (BCrypt.Net.BCrypt.Verify(dto.NewPassword, user.PasswordHash))
+            return BadRequest(new { message = "New password cannot be the same as current password." });
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        await _context.SaveChangesAsync();
+
+        return NoContent();
+    }
 }

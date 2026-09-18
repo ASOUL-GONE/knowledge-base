@@ -16,10 +16,12 @@ export default function UserManagement() {
   const [showGroupModal, setShowGroupModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [groups, setGroups] = useState<GroupTreeNode[]>([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([]);
   
   // New user form state
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserName, setNewUserName] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
 
   const fetchUsers = useCallback(async () => {
     try {
@@ -45,6 +47,7 @@ export default function UserManagement() {
 
   const openGroupModal = async (u: User) => {
     setSelectedUser(u);
+    setSelectedGroupIds(u.groups?.map(g => g.id) || []); 
     await fetchGroups();
     setShowGroupModal(true);
   };
@@ -60,7 +63,8 @@ export default function UserManagement() {
     try {
       await api.post('/users', {
         email: newUserEmail,
-        name: newUserName
+        name: newUserName,
+        password: newUserPassword
       });
       success('User created successfully');
       setShowAddModal(false);
@@ -79,8 +83,8 @@ export default function UserManagement() {
     
     setIsProcessing(true);
     try {
-      await api.put(`/users/${selectedUser.id}/groups`, { 
-        groupIds 
+      await api.put(`/groups/${selectedUser.id}/groups`, { 
+        groupIds: selectedGroupIds 
       });
       success(`Updated groups for "${selectedUser.name}"`);
       setShowGroupModal(false);
@@ -201,7 +205,23 @@ export default function UserManagement() {
                   placeholder="john@example.com"
                 />
               </div>
-              
+
+              {/* ← ADD THIS PASSWORD FIELD */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Password <span className="text-gray-500">(min 8 chars, upper, lower, digit)</span>
+                </label>
+                <input
+                  type="password"
+                  value={newUserPassword}
+                  onChange={(e) => setNewUserPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  placeholder="SecurePassword123"
+                />
+              </div>
+
               <div className="flex justify-end gap-2 pt-4">
                 <button
                   type="button"
@@ -232,30 +252,67 @@ export default function UserManagement() {
             </h3>
             
             <div className="space-y-2 max-h-96 overflow-auto border rounded-lg p-4">
-              {groups.map((group) => (
-                <div
-                  key={group.id}
-                  className="flex items-center gap-2 p-2 rounded hover:bg-purple-50 cursor-pointer"
-                  style={{ marginLeft: `${getDepth(group, groups) * 16}px` }}
-                  onClick={() => alert(`Would assign to ${group.name} - add API integration`)}
-                >
-                  <div className="flex-1">
-                    <div className="font-medium text-gray-900">{group.name}</div>
-                    <div className="text-xs text-gray-500">
-                      {group.children?.length || 0} subgroups
+              {groups.flatMap(g => flattenTree(g)).map((group) => { // ← CHANGED: Flatten tree for display
+                const isSelected = selectedGroupIds.includes(group.id); // ← NEW
+                return (
+                  <div
+                    key={group.id}
+                    className={`flex items-center gap-2 p-2 rounded transition-colors cursor-pointer
+                      ${isSelected ? 'bg-purple-100 border-purple-300 border' : 'hover:bg-purple-50'}`} // ← CHANGED
+                    onClick={() => setSelectedGroupIds(prev => 
+                      isSelected ? prev.filter(id => id !== group.id) : [...prev, group.id]
+                    )} // ← CHANGED: Toggle selection instead of alert
+                    style={{ marginLeft: `${group.depth * 16}px` }} // ← CHANGED: Use group.depth
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={(e) => { e.stopPropagation(); setSelectedGroupIds(prev =>
+                        isSelected ? prev.filter(id => id !== group.id) : [...prev, group.id]
+                      ); }} // ← NEW: Checkbox control
+                      className="w-4 h-4 text-purple-600 rounded focus:ring-purple-500"
+                    />
+                    <div className="flex-1">
+                      <div className="font-medium text-gray-900">{group.name}</div>
+                      <div className="text-xs text-gray-500">
+                        {group.childrenCount || 0} subgroups
+                      </div>
                     </div>
+                    {isSelected && <span className="text-sm text-purple-600 font-medium">✓</span>} {/* ← NEW */}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
             
-            <div className="mt-6 flex justify-end gap-2">
-              <button
-                onClick={() => setShowGroupModal(false)}
-                className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-100"
-              >
-                Close
-              </button>
+            <div className="flex justify-between items-center mt-4"> {/* ← CHANGED */}
+              <div className="text-sm text-gray-600"> {/* ← NEW: Count display */}
+                {selectedGroupIds.length} group{selectedGroupIds.length !== 1 ? 's' : ''} selected
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  onClick={() => {
+                    if (selectedUser) {
+                      setSelectedGroupIds(selectedUser.groups?.map(g => g.id) || []);
+                    } // ← NEW: Reset to current groups
+                  }}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-100"
+                >
+                  Reset
+                </button> {/* ← CHANGED: "Reset" instead of "Close" */}
+                <button
+                  onClick={() => setShowGroupModal(false)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-100"
+                >
+                  Cancel
+                </button> {/* ← CHANGED: "Cancel" added */}
+                <button
+                  onClick={() => handleAssignGroups(selectedGroupIds)} // ← CHANGED: Call with selected IDs
+                  disabled={isProcessing}
+                  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
+                >
+                  Save Changes
+                </button> {/* ← NEW: Save button */}
+              </div>
             </div>
           </div>
         </div>
@@ -287,4 +344,20 @@ function getDepth(node: GroupTreeNode, nodes: GroupTreeNode[], depth = 0): numbe
     }
   }
   return 0;
+}
+
+function flattenTree(node: GroupTreeNode, depth = 0): Array<GroupTreeNode & { depth: number, childrenCount: number }> {
+  const result = [{
+    ...node,
+    depth,
+    childrenCount: node.children?.length || 0
+  }];
+  
+  if (node.children) {
+    for (const child of node.children) {
+      result.push(...flattenTree(child, depth + 1));
+    }
+  }
+  
+  return result;
 }

@@ -61,8 +61,14 @@ export interface User {
   id: number;
   email: string;
   name: string;
-  role: 'global_admin' | 'group_admin' | 'member';
+  role: 'global_admin' | 'admin' | 'user';
   groupCount?: number;
+  groups?: Array<{
+    id: number;
+    name: string;
+    parentGroupId?: number;
+    tenantId: number;
+  }>;
 }
 
 export interface GroupTreeNode {
