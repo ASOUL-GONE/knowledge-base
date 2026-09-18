@@ -1,0 +1,16 @@
+{
+  "groups": [
+    {
+      "name": "Department Name",
+      "metadataJson": "{\"optional\":\"metadata\"}",
+      "children": [
+        {
+          "name": "Subgroup Name",
+          "children": [
+            { "name": "Team Name" }
+          ]
+        }
+      ]
+    }
+  ]
+}

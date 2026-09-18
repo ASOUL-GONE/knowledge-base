@@ -13,17 +13,25 @@ interface Props {
   expandedIds: Set<number>;
   toggleExpand: (id: number) => void;
   onUpdate: () => void;
+  onRightClick?: (e: React.MouseEvent, groupId: number, groupName: string) => void;
 }
 
-export default function SortableGroupItem({ group, depth, expandedIds, toggleExpand, onUpdate }: Props) {
+export default function SortableGroupItem({ group, depth, expandedIds, toggleExpand, onUpdate, onRightClick }: Props) {
   const { attributes, listeners, setNodeRef, isDragging } = useSortable({ 
     id: group.id 
   });
+  const handleRightClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    console.log('Sending to parent:', { id: group.id, name: group.name });
+    onRightClick?.(e, group.id, group.name);
+  };
   
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const { success, error: showError } = useToast();
+  const [showOptions, setShowOptions] = useState(false);
 
   const hasChildren = group.children && group.children.length > 0;
   const isExpanded = expandedIds.has(group.id);
@@ -58,7 +66,7 @@ export default function SortableGroupItem({ group, depth, expandedIds, toggleExp
   };
 
   return (
-    <div ref={setNodeRef} className={`mb-1 relative ${isDragging ? 'z-50' : ''}`}>
+    <div onContextMenu={handleRightClick} ref={setNodeRef} className={`mb-1 relative ${isDragging ? 'z-50' : ''}`}>
       <div 
         className={`flex items-center gap-2 p-3 border rounded-lg bg-white transition-colors
           ${isDragging ? 'opacity-50' : 'hover:bg-purple-50'}
@@ -129,6 +137,7 @@ export default function SortableGroupItem({ group, depth, expandedIds, toggleExp
               expandedIds={expandedIds}
               toggleExpand={toggleExpand}
               onUpdate={onUpdate}
+              onRightClick={onRightClick}
             />
           ))}
         </div>

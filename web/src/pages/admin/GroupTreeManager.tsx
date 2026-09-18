@@ -1,11 +1,13 @@
 // web/src/pages/admin/GroupTreeManager.tsx
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { DndContext, pointerWithin } from '@dnd-kit/core';
 import type { DragStartEvent, DragEndEvent } from '@dnd-kit/core';
 import api from '../../api/client';
 import type { GroupTreeNode } from '../../api/types';
 import SortableGroupItem from './SortableGroupItem';
 import ImportModeModal from './ImportModeModal';
+import CreateGroupModal from './CreateGroupModal';
+import GroupContextMenu from './GroupContextMenu';
 import { useToast } from '../../contexts/ToastContext';
 
 export default function GroupTreeManager() {
@@ -16,7 +18,10 @@ export default function GroupTreeManager() {
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
   const [uploadedJson, setUploadedJson] = useState<any>(null);
   const [showImportModal, setShowImportModal] = useState(false);
-
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [parentGroupIdForCreate, setParentGroupIdForCreate] = useState<number | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [contextMenuGroupName, setContextMenuGroupName] = useState<string>('');
   const fetchTree = useCallback(async () => {
     try {
       const res = await api.get('/groups/tree');
@@ -40,6 +45,16 @@ export default function GroupTreeManager() {
     }
     return null;
   }, []);
+
+  const handleGroupRightClick = (e: React.MouseEvent, groupId: number, groupName: string) => {
+    console.log('handleGroupRightClick:', { groupId, groupName });
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY
+    });
+    setParentGroupIdForCreate(groupId);
+    setContextMenuGroupName(groupName);
+  };
 
   const getAllDescendantIds = useCallback((node: GroupTreeNode): number[] => {
     const ids: number[] = [];
@@ -157,6 +172,10 @@ export default function GroupTreeManager() {
     setOverGroup(null);
   };
 
+  const handleCreateGroupSuccess = () => {
+    fetchTree();
+  };
+
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -220,6 +239,13 @@ export default function GroupTreeManager() {
             Collapse All
           </button>
 
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="px-3 py-2 text-sm bg-purple-600 text-white rounded-lg hover:bg-purple-700"
+          >
+            Create Group
+          </button>
+
           <label className="px-3 py-2 text-sm bg-purple-600 text-white rounded-lg hover:bg-purple-700 cursor-pointer">
             Import JSON
             <input
@@ -277,6 +303,7 @@ export default function GroupTreeManager() {
                 expandedIds={expandedIds}
                 toggleExpand={toggleExpand}
                 onUpdate={fetchTree}
+                onRightClick={handleGroupRightClick}
               />
             ))
           )}
@@ -290,7 +317,39 @@ export default function GroupTreeManager() {
           <li>Use Expand All / Collapse All to manage large trees</li>
           <li>Drag a group onto another to nest it as a child</li>
           <li>During drag, hovering over collapsed parents auto-expands them</li>
+          <li><strong>Import:</strong> Upload a JSON file with group structure</li>
+          <li><strong>Merge Mode:</strong> Adds new groups without deleting existing ones</li>
+          <li><strong>Override Mode:</strong> Deletes all groups and imports fresh tree</li>
         </ul>
+        
+        <div className="mt-4 pt-4 border-t border-blue-200">
+          <p className="text-sm font-medium text-blue-900 mb-2">JSON Format Example:</p>
+          <pre className="text-xs bg-white border border-blue-200 rounded p-3 overflow-x-auto text-gray-700">
+      {`{
+        "groups": [
+          {
+            "name": "Engineering",
+            "metadataJson": "{}",
+            "children": [
+              { "name": "Frontend Team" },
+              { "name": "Backend Team" }
+            ]
+          }
+        ]
+      }`}
+          </pre>
+          <p className="text-sm text-blue-700 mt-2 italic">
+            <strong>Note:</strong> All field names must be lowercase. Use double quotes for strings.
+            Escape any double quotes inside metadataJson like this: \"
+          </p>
+          <a 
+            href="/sample-import-template.json"
+            download="sample-groups.json"
+            className="mt-2 inline-block text-sm text-purple-600 hover:text-purple-800 underline"
+          >
+            ⬇ Download sample JSON template
+          </a>
+        </div>
       </div>
 
       {showImportModal && uploadedJson && (
@@ -299,6 +358,41 @@ export default function GroupTreeManager() {
           onClose={() => setShowImportModal(false)}
           onSuccess={handleImportSuccess}
           jsonData={uploadedJson}
+        />
+      )}
+
+      {/* Create Group Modal */}
+      {showCreateModal && (
+        <CreateGroupModal
+          isOpen={showCreateModal}
+          onClose={() => {
+            setShowCreateModal(false);
+            setParentGroupIdForCreate(null);
+            setContextMenuGroupName('');
+          }}
+          onSuccess={handleCreateGroupSuccess}
+          parentGroupId={parentGroupIdForCreate}
+          parentGroupName={contextMenuGroupName}
+          allGroups={treeData}
+        />
+      )}
+      {/* Context Menu */}
+      {contextMenu && (
+        <GroupContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          groupId={parentGroupIdForCreate!}
+          groupName={contextMenuGroupName}
+          onCreateChild={(groupId, groupName) => {
+            console.log('Creating child of:', { groupId, groupName });
+            setParentGroupIdForCreate(groupId);
+            setContextMenuGroupName(groupName);
+            setShowCreateModal(true);
+            setContextMenu(null);
+          }}
+          onClose={() => {
+            setContextMenu(null);
+          }}
         />
       )}
     </div>
