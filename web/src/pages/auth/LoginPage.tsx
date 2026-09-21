@@ -4,12 +4,14 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../api/client';
 import { useAuthStore } from '../../stores/authStore';
 import PasswordInput from '../../components/ui/PasswordInput';
+import { useRef } from 'react';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
   
   const navigate = useNavigate();
   const { setAuth, setUser } = useAuthStore();
@@ -36,6 +38,7 @@ export default function LoginPage() {
     } catch (err: any) {
       setError(err.response?.data?.message || 'Login failed');
       setPassword('');
+      passwordRef.current?.focus();
     } finally {
       setLoading(false);
     }
