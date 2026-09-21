@@ -35,6 +35,7 @@ export default function LoginPage() {
       navigate('/articles');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Login failed');
+      setPassword('');
     } finally {
       setLoading(false);
     }

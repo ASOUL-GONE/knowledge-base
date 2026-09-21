@@ -32,7 +32,10 @@ export default function ChangePasswordPage() {
         newPassword
       });
       success('Password changed successfully');
-      //navigate('/articles');
+      setConfirmPassword('');
+      setNewPassword('');
+      setCurrentPassword('');
+      navigate('/articles');
     } catch (err: any) {
       showError(err.response?.data?.message || 'Failed to change password');
     } finally {
