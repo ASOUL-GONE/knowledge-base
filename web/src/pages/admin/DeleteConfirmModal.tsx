@@ -17,8 +17,6 @@ export default function DeleteConfirmModal({ group, isOpen, onClose, onSuccess }
   const handleConfirm = async () => {
     setIsDeleting(true);
     try {
-      await api.delete(`/groups/${group.id}`);
-      success(`"${group.name}" deleted`);
       onSuccess();
       onClose();
     } catch (err: any) {

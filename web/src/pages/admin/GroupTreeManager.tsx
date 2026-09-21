@@ -47,7 +47,6 @@ export default function GroupTreeManager() {
   }, []);
 
   const handleGroupRightClick = (e: React.MouseEvent, groupId: number, groupName: string) => {
-    console.log('handleGroupRightClick:', { groupId, groupName });
     setContextMenu({
       x: e.clientX,
       y: e.clientY
@@ -384,7 +383,6 @@ export default function GroupTreeManager() {
           groupId={parentGroupIdForCreate!}
           groupName={contextMenuGroupName}
           onCreateChild={(groupId, groupName) => {
-            console.log('Creating child of:', { groupId, groupName });
             setParentGroupIdForCreate(groupId);
             setContextMenuGroupName(groupName);
             setShowCreateModal(true);

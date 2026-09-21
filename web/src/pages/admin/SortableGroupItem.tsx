@@ -37,18 +37,25 @@ export default function SortableGroupItem({ group, depth, expandedIds, toggleExp
   const isExpanded = expandedIds.has(group.id);
 
   const handleDelete = async (e: React.MouseEvent) => {
+    e.preventDefault();
     e.stopPropagation();
     setShowDeleteConfirm(true);
   };
 
   const handleDeleteSuccess = async () => {
+    console.log('handleDeleteSuccess called!');
     setIsDeleting(true);
     try {
-      await api.delete(`/groups/${group.id}`);
+      const response = await api.delete(`/groups/${group.id}`);
       success(`"${group.name}" deleted`);
       onUpdate();
     } catch (err: any) {
-      showError(err.response?.data?.message || 'Delete failed');
+      if (err.response?.status !== 404) {
+        showError(err.response?.data?.message || 'Delete failed');
+      } else {
+        success(`"${group.name}" deleted`);
+      }
+      onUpdate();
     } finally {
       setIsDeleting(false);
       setShowDeleteConfirm(false);

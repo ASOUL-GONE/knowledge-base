@@ -11,9 +11,7 @@ export default function Header() {
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
 
-  // Debug log to check user data
-  console.log('Header user:', user);
-
+  
   const { data: searchResults } = useQuery({
     queryKey: ['search', searchQuery],
     queryFn: async () => {
@@ -27,8 +25,6 @@ export default function Header() {
 
   const isAdmin = user?.role === 'admin';
   const isGlobalAdmin = user?.role === 'global_admin';
-
-  console.log('Admin check - isAdmin:', isAdmin, 'isGlobalAdmin:', isGlobalAdmin);
 
   return (
     <header className="bg-white shadow-sm border-b">
