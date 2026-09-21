@@ -14,7 +14,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const { setAuth, setUser } = useAuthStore();
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.BaseSyntheticEvent<Event>) => {
     e.preventDefault();
     setLoading(true);
     setError('');

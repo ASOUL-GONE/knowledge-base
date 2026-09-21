@@ -1,6 +1,6 @@
 // web/src/App.tsx
 import { useEffect, useState } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom'; // No BrowserRouter!
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'; // No BrowserRouter!
 import Header from './components/layout/Header';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 import LoginPage from './pages/auth/LoginPage';
@@ -15,6 +15,7 @@ import { useAuthStore } from './stores/authStore';
 function App() {
   const { checkAuth, isAuthenticated } = useAuthStore();
   const [loading, setLoading] = useState(true);
+  const location = useLocation();
 
   useEffect(() => {
     async function initAuth() {
@@ -35,8 +36,20 @@ function App() {
     );
   }
 
-  if (!isAuthenticated) {
-    return <LoginPage />;
+  if (!isAuthenticated && location.pathname === '/login') {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <LoginPage />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated && location.pathname !== '/login') {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (isAuthenticated && location.pathname === '/login') {
+    return <Navigate to="/articles" replace />;
   }
 
   return (
