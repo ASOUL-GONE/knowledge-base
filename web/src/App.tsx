@@ -7,6 +7,7 @@ import LoginPage from './pages/auth/LoginPage';
 import ArticleList from './pages/articles/ArticleList';
 import ArticleView from './pages/articles/ArticleView';
 import ChangePasswordPage from './pages/settings/ChangePasswordPage';
+import ProfilePage from './pages/settings/ProfilePage';
 import GlobalAdminDashboard from './pages/admin/AdminDashboard';
 import UserManagement from './pages/admin/UserManagement';
 import GroupTreeManager from './pages/admin/GroupTreeManager';
@@ -82,6 +83,7 @@ function App() {
           <Route path="/" element={<Navigate to="/articles" replace />} />
           <Route path="/settings/password" element={<ChangePasswordPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/settings/profile" element={<ProfilePage />} />
         </Routes>
       </main>
     </div>

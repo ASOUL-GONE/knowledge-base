@@ -149,6 +149,28 @@ public class UsersController : ControllerBase
         user.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
+        return Ok(new { name = user.Name });
+    }
+
+    [HttpPut("profile")]
+    [Authorize] // Update User name only
+    public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileDto dto)
+    {
+        var userId = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+        
+        var user = await _context.Users.FindAsync(userId);
+        if (user == null) return NotFound();
+        
+        // Validate name
+        if (string.IsNullOrWhiteSpace(dto.Name) || dto.Name.Length > 100)
+        {
+            return BadRequest(new { message = "Name must be between 1-100 characters" });
+        }
+        
+        user.Name = dto.Name.Trim();
+        user.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+        
         return NoContent();
     }
 
@@ -205,4 +227,8 @@ public class UsersController : ControllerBase
         CreatedAt = u.CreatedAt,
         LastLogin = u.LastLogin
     };
+    public class UpdateProfileDto
+    {
+        public string Name { get; set; }
+    }
 }
