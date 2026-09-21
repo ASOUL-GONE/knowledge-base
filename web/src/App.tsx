@@ -6,6 +6,7 @@ import ProtectedRoute from './components/layout/ProtectedRoute';
 import LoginPage from './pages/auth/LoginPage';
 import ArticleList from './pages/articles/ArticleList';
 import ArticleView from './pages/articles/ArticleView';
+import ChangePasswordPage from './pages/settings/ChangePasswordPage';
 import GlobalAdminDashboard from './pages/admin/AdminDashboard';
 import UserManagement from './pages/admin/UserManagement';
 import GroupTreeManager from './pages/admin/GroupTreeManager';
@@ -66,6 +67,8 @@ function App() {
             }
           />
           <Route path="/" element={<Navigate to="/articles" replace />} />
+          <Route path="/settings/password" element={<ChangePasswordPage />} />
+          <Route path="/login" element={<LoginPage />} />
         </Routes>
       </main>
     </div>
