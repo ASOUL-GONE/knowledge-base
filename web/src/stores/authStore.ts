@@ -18,6 +18,7 @@ interface AuthState {
   setUser: (user: User) => void;
   logout: () => void;
   checkAuth: () => Promise<boolean>;
+  refreshUser: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -57,6 +58,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       localStorage.removeItem('token');
       set({ isAuthenticated: false, user: null, isLoading: false });
       return false;
+    }
+  },
+  
+  refreshUser: async () => { 
+    try {
+      const res = await api.get('/auth/me');
+      set({ user: res.data });
+    } catch (err) {
+      console.error('Failed to refresh user:', err);
+      throw err;
     }
   },
 }));

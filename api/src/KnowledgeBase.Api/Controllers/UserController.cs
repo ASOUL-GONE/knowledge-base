@@ -149,7 +149,7 @@ public class UsersController : ControllerBase
         user.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
-        return Ok(new { name = user.Name });
+        return NoContent();
     }
 
     [HttpPut("profile")]

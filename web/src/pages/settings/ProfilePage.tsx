@@ -5,7 +5,7 @@ import { useToast } from '../../contexts/ToastContext';
 import api from '../../api/client';
 
 export default function ProfilePage() {
-  const { user, setUser } = useAuthStore();
+  const { user, refreshUser} = useAuthStore();
   const [name, setName] = useState(user?.name || '');
   const [isLoading, setIsLoading] = useState(false);
   const { success, error: showError } = useToast();
@@ -21,13 +21,9 @@ export default function ProfilePage() {
     
     setIsLoading(true);
     try {
-      const res = await api.put('/users/profile', { name });
-      const currentState = useAuthStore.getState();
-      const currentUser = currentState.user;
-      
-      if (currentUser) {
-        setUser({ ...currentUser, name: res.data.name });
-      }
+      await api.put('/users/profile', { name });
+      await refreshUser();
+
       success('Profile updated successfully');
       navigate('/articles');
     } catch (err: any) {

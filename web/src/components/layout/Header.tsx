@@ -36,7 +36,7 @@ export default function Header() {
 
   const isAdmin = user?.role === 'admin';
   const isGlobalAdmin = user?.role === 'global_admin';
-
+  
   return (
     <header className="bg-white shadow-sm border-b">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

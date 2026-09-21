@@ -58,15 +58,32 @@ public class AuthController : ControllerBase
         return Ok(_tokenService.GenerateToken(user));
     }
 
-    // GET: api/auth/me (test endpoint - requires token)
+    // GET: api/auth/me
     [HttpGet("me")]
     [Authorize]
-    public IActionResult Me()
+    public async Task<IActionResult> Me()
     {
-        var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
-        var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
-        return Ok(new { email, role });
+        var userId = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value!);
+        var tenantId = int.Parse(User.FindFirst("tenantId")?.Value!);
+
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.Id == userId && u.TenantId == tenantId);
+
+        if (user == null || !user.IsActive)
+        {
+            return Unauthorized(new { message = "Account not found or deactivated." });
+        }
+
+        return Ok(new
+        {
+            id = user.Id,
+            email = user.Email,
+            name = user.Name,
+            role = user.Role,
+            tenantId = user.TenantId
+        });
     }
+
     // PUT: api/auth/change-password
     [HttpPut("change-password")]
     [Authorize]
