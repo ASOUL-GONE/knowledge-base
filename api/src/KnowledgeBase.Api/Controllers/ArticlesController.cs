@@ -10,7 +10,7 @@ namespace KnowledgeBase.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "admin,global_admin")]
+[Authorize(Roles = "user,admin,global_admin")]
 public class ArticlesController : ControllerBase
 {
     private readonly ApplicationDbContext _context;

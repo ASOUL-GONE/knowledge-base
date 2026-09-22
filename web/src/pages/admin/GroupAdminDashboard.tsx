@@ -16,6 +16,7 @@ export default function GroupAdminDashboard() {
   const { success, error: showError } = useToast();
   const [userGroupId, setUserGroupId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<TabView>('overview');
+  const [selectedArticleId, setSelectedArticleId] = useState<number | null>(null);
 
   // Fetch user's primary group on mount
   useEffect(() => {
