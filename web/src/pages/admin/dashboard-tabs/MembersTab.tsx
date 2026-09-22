@@ -148,7 +148,6 @@ export default function MembersTab({ groupId, onSuccess, onError }: MembersTabPr
               members.map((member) => {
 
                  const isCurrentUser = currentUser?.userId === member.userId;
-                
                 return (
                 <tr key={member.userId} className="border-b hover:bg-gray-50">
                     <td className="px-4 py-3 font-medium">{member.name}</td>

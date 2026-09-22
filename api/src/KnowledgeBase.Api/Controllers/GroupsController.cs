@@ -127,7 +127,7 @@ public class GroupsController : ControllerBase
             });
     }
 
-    // PUT: api/groups/5/groups (Bulk group assignment - replaces all existing groups)
+    // PUT: api/groups/5/groups (Bulk group assignment - replaces all existing groups for a user)
     [HttpPut("{id}/groups")]
     [Authorize(Roles = "admin,global_admin")]
     public async Task<IActionResult> UpdateUserGroups(int id, [FromBody] UpdateUserGroupsDto dto)
@@ -249,6 +249,7 @@ public class GroupsController : ControllerBase
                 ug.UserId,
                 Email = ug.User.Email,
                 Name = ug.User.Name,
+                Role = ug.User.Role,
                 MetadataJson = ug.Metadata
             })
             .ToListAsync();
