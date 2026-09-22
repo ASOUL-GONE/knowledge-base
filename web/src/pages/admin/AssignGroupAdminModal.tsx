@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import api from '../../api/client';
 import type { User } from '../../api/types';
+import { useToast } from '../../contexts/ToastContext';
 
 interface Props {
   groupId: number;
@@ -13,6 +14,7 @@ interface Props {
 export default function AssignGroupAdminModal({ groupId, onClose, onUpdate }: Props) {
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const { success, error: showError } = useToast();
 
   const { data: users } = useQuery({
     queryKey: ['users'],
@@ -23,18 +25,25 @@ export default function AssignGroupAdminModal({ groupId, onClose, onUpdate }: Pr
   });
 
   const handleSubmit = async () => {
-    if (!selectedUserId) return;
+    if (!selectedUserId || !groupId) return;
     
     setLoading(true);
     try {
-      // For now, promoting to admin role
-      // TODO: Add dedicated endpoint POST /api/groups/{id}/admin
       await api.patch(`/users/${selectedUserId}/role`, 'admin');
-      alert('User assigned as group admin!');
+      
+      try {
+        await api.post(`/groups/${groupId}/assign`, { userId: selectedUserId });
+      } catch (err: any) {
+        if (!err.response?.data?.message?.includes('already assigned')) {
+          throw err;
+        }
+      }
+      
+      success('User assigned as group admin!');  // Use toast instead of alert
       onClose();
       onUpdate();
     } catch (err: any) {
-      alert(`Failed: ${err.response?.data?.message || err.message}`);
+      showError(`Failed: ${err.response?.data?.message || err.message}`);  // Use toast instead of alert
     } finally {
       setLoading(false);
     }
