@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace KnowledgeBase.Api.Models;
 
@@ -19,5 +20,6 @@ public class ArticleVersion
     
     // Navigation
     public virtual Article Article { get; set; } = null!;
+    [ForeignKey("ChangedBy")]
     public virtual User? ChangedByUser { get; set; }
 }

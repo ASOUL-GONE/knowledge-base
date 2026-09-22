@@ -67,6 +67,8 @@ public class AuthController : ControllerBase
         var tenantId = int.Parse(User.FindFirst("tenantId")?.Value!);
 
         var user = await _context.Users
+            .Include(u => u.UserGroups)
+                .ThenInclude(ug => ug.Group)
             .FirstOrDefaultAsync(u => u.Id == userId && u.TenantId == tenantId);
 
         if (user == null || !user.IsActive)
@@ -80,7 +82,14 @@ public class AuthController : ControllerBase
             email = user.Email,
             name = user.Name,
             role = user.Role,
-            tenantId = user.TenantId
+            tenantId = user.TenantId,
+            groups = user.UserGroups.Select(ug => new
+            {
+                id = ug.Group.Id,
+                name = ug.Group.Name,
+                slug = ug.Group.Slug,
+                isPrimary = ug.IsPrimary
+            }).ToList()
         });
     }
 

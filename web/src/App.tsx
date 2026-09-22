@@ -12,6 +12,7 @@ import GlobalAdminDashboard from './pages/admin/AdminDashboard';
 import GroupAdminDashboard from './pages/admin/GroupAdminDashboard';
 import UserManagement from './pages/admin/UserManagement';
 import GroupTreeManager from './pages/admin/GroupTreeManager';
+import CreateArticle from './pages/articles/CreateArticle';
 import { useAuthStore } from './stores/authStore';
 
 function App() {
@@ -85,6 +86,12 @@ function App() {
           <Route path="/settings/password" element={<ChangePasswordPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/settings/profile" element={<ProfilePage />} />
+          <Route path="/articles/new" element={
+              <ProtectedRoute require={['user', 'admin', 'global_admin']}>
+                <CreateArticle />
+              </ProtectedRoute>
+            }
+          />
         </Routes>
       </main>
     </div>

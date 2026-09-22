@@ -130,41 +130,6 @@ public class ArticlesController : ControllerBase
         return Ok(ToDto(article));
     }
 
-    // POST: api/articles
-    [HttpPost]
-    public async Task<ActionResult<ArticleResponseDto>> CreateArticle(CreateArticleDto dto)
-    {
-        // Validate slug uniqueness
-        var slugExists = await _context.Articles
-            .AnyAsync(a => 
-                a.TenantId == CurrentTenantId && 
-                a.Slug.ToLower() == dto.Slug.ToLower() && 
-                !a.IsDeleted);
-
-        if (slugExists)
-            return Conflict(new { message = "An article with this slug already exists." });
-
-        var article = new Article
-        {
-            TenantId = CurrentTenantId,
-            Title = dto.Title.Trim(),
-            Slug = dto.Slug.Trim().ToLower(),
-            ContentType = dto.ContentType,
-            Category = dto.Category?.Trim(),
-            Summary = dto.Summary?.Trim(),
-            Status = "draft",
-            Version = 1,
-            AuthorId = CurrentUserId,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
-
-        _context.Articles.Add(article);
-        await _context.SaveChangesAsync();
-
-        return CreatedAtAction(nameof(GetArticle), new { id = article.Id }, ToDto(article));
-    }
-
     // PUT: api/articles/5
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateArticle(int id, UpdateArticleDto dto)
@@ -279,10 +244,12 @@ public class ArticlesController : ControllerBase
         return NoContent();
     }
 
-    // POST: api/articles/upload
-    [HttpPost("upload")]
-    [Authorize(Roles = "admin,global_admin")]
-    public async Task<ActionResult<ArticleResponseDto>> UploadDocument([FromForm] int articleId, [FromForm] IFormFile documentFile)
+    // POST: api/articles/{articleId}/upload
+    [HttpPost("{articleId}/upload")]
+    [Authorize(Roles = "user,admin,global_admin")]
+    public async Task<ActionResult<ArticleResponseDto>> UploadDocument(
+        [FromRoute] int articleId,
+        [FromForm] IFormFile documentFile)
     {
         // Validate file
         if (documentFile == null || documentFile.Length == 0)
@@ -291,39 +258,38 @@ public class ArticlesController : ControllerBase
         if (!Path.GetExtension(documentFile.FileName).Equals(".docx", StringComparison.OrdinalIgnoreCase))
             return BadRequest(new { message = "Only .docx files are allowed." });
 
-        if (documentFile.Length > 10_485_760) // 10MB limit
+        if (documentFile.Length > 10_485_760)
             return BadRequest(new { message = "File size exceeds 10MB limit." });
 
-        // Get the article
+        // Get the article (NO LONGER NEEDED IN FORM DATA!)
         var article = await _context.Articles
             .FirstOrDefaultAsync(a => 
                 a.Id == articleId && 
                 a.TenantId == CurrentTenantId && 
                 !a.IsDeleted);
 
-        if (article == null) return NotFound();
+        if (article == null) return NotFound($"Article {articleId} not found");
 
-        // Compute checksum before saving
-        var checksum = await ComputeFileChecksumAsync(documentFile);
+        // Save file first
+        var fileName = $"{Guid.NewGuid()}_{documentFile.FileName}";
+        var relativePath = await _fileStorage.SaveFileAsync(documentFile, $"articles/{articleId}", fileName);
+        
+        var filePath = Path.Combine(Directory.GetCurrentDirectory(), "..", "uploads", relativePath);
+        
+        using var fileStream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
+        var checksum = await _docxProcessor.ComputeChecksumAsync(fileStream);
+        fileStream.Position = 0; // Reset stream for HTML extraction
 
-        // Skip processing if file hasn't changed (checksum matches)
-        if (article.DocxChecksum == checksum)
+        // Process DOCX to HTML
+        if (article.DocxChecksum != checksum)
         {
-            _logger.LogInformation("File unchanged for article {ArticleId}. Skipping reprocessing.", articleId);
-        }
-        else
-        {
-            // Process DOCX to HTML
-            var html = await ProcessDocxFileAsync(articleId, documentFile);
+            var html = await _docxProcessor.ExtractHtmlFromDocxAsync(fileStream, documentFile.FileName);
+            
+            _logger.LogInformation("HTML extracted: {Length} characters", html.Length);
 
-            // Update article
             article.HtmlContentCache = html;
             article.HtmlLastGeneratedAt = DateTime.UtcNow;
         }
-
-        // Save file to disk
-        var fileName = $"{Guid.NewGuid()}_{documentFile.FileName}";
-        var relativePath = await _fileStorage.SaveFileAsync(documentFile, $"articles/{articleId}", fileName);
 
         // Update article with file info and checksum
         article.DocxFilePath = relativePath;
@@ -331,15 +297,84 @@ public class ArticlesController : ControllerBase
         article.ContentType = "docx";
         article.UpdatedAt = DateTime.UtcNow;
 
-        // Increment version if this is a content change
-        if (article.DocxChecksum != checksum)
+        // Archive old version if exists
+        if (!string.IsNullOrEmpty(article.DocxChecksum))
         {
+            await _context.ArticleVersions.AddAsync(new ArticleVersion
+            {
+                ArticleId = article.Id,
+                Version = article.Version,
+                Title = article.Title,
+                DocxFilePath = article.DocxFilePath,
+                DocxChecksum = article.DocxChecksum,
+                ChangedBy = CurrentUserId,
+                ChangeMessage = "Document updated",
+                CreatedAt = DateTime.UtcNow
+            });
+            
             article.Version++;
         }
 
         await _context.SaveChangesAsync();
 
         return Ok(ToDto(article));
+    }
+
+    // POST: api/articles
+    [HttpPost]
+    public async Task<ActionResult<ArticleResponseDto>> CreateArticle(CreateArticleDto dto)
+    {
+        // Validate group if provided
+        if (dto.GroupId.HasValue)
+        {
+            var groupExists = await _context.OrganizationGroups
+                .AnyAsync(g => g.Id == dto.GroupId && g.TenantId == CurrentTenantId);
+            
+            if (!groupExists) return BadRequest("Group not found in your tenant.");
+        }
+
+        // Validate slug uniqueness
+        var slugExists = await _context.Articles
+            .AnyAsync(a => 
+                a.TenantId == CurrentTenantId && 
+                a.Slug.ToLower() == dto.Slug.ToLower() && 
+                !a.IsDeleted);
+
+        if (slugExists)
+            return Conflict(new { message = "An article with this slug already exists." });
+
+        var article = new Article
+        {
+            TenantId = CurrentTenantId,
+            Title = dto.Title.Trim(),
+            Slug = dto.Slug.Trim().ToLower(),
+            ContentType = dto.ContentType ?? "docx",
+            Category = dto.Category?.Trim(),
+            Summary = dto.Summary?.Trim(),
+            Status = "draft",
+            Version = 1,
+            AuthorId = CurrentUserId,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _context.Articles.Add(article);
+        await _context.SaveChangesAsync();
+
+        if (dto.GroupId.HasValue)
+        {
+            _context.ArticleGroupPermissions.Add(new ArticleGroupPermission
+            {
+                ArticleId = article.Id,
+                GroupId = dto.GroupId.Value,
+                PermissionLevel = "admin",  // Creator gets admin access
+                GrantedBy = CurrentUserId,
+                CreatedAt = DateTime.UtcNow
+            });
+            await _context.SaveChangesAsync();
+        }
+
+        return CreatedAtAction(nameof(GetArticle), new { id = article.Id }, ToDto(article));
     }
 
     // DELETE: api/articles/{id}/document
