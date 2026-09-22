@@ -39,6 +39,31 @@ public class ArticlesController : ControllerBase
     private int CurrentUserId =>
         int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
 
+    // GET: api/articles/by-group/{groupId}
+    [HttpGet("by-group/{groupId}")]
+    [Authorize(Roles = "admin,global_admin")]
+    public async Task<ActionResult<List<ArticleResponseDto>>> GetArticlesByGroup(int groupId)
+    {
+        // Verify group exists and belongs to tenant
+        var groupExists = await _context.OrganizationGroups
+            .AnyAsync(g => g.Id == groupId && g.TenantId == CurrentTenantId);
+        
+        if (!groupExists) return NotFound("Group not found in your tenant.");
+
+        // Get articles where this group has permission (view, edit, or admin)
+        var articles = await _context.Articles
+            .Include(a => a.Author)
+            .Include(a => a.UserPermissions)
+            .Include(a => a.GroupPermissions)
+            .Where(a => 
+                a.TenantId == CurrentTenantId && 
+                !a.IsDeleted &&
+                a.GroupPermissions.Any(gp => gp.GroupId == groupId))
+            .OrderByDescending(a => a.UpdatedAt)
+            .ToListAsync();
+
+        return Ok(articles.Select(ToDto).ToList());
+    }
 
     // GET: api/articles
     [HttpGet]
@@ -192,6 +217,42 @@ public class ArticlesController : ControllerBase
         // Soft delete
         article.IsDeleted = true;
         article.SoftDeletedAt = DateTime.UtcNow;
+        article.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // PATCH: api/articles/{id}/publish (approve draft)
+    [HttpPatch("{id}/publish")]
+    [Authorize(Roles = "admin,global_admin")]
+    public async Task<IActionResult> PublishArticle(int id)
+    {
+        var article = await _context.Articles
+            .Include(a => a.GroupPermissions)
+            .FirstOrDefaultAsync(a => 
+                a.Id == id && 
+                a.TenantId == CurrentTenantId && 
+                !a.IsDeleted &&
+                a.Status == "draft");
+
+        if (article == null) return NotFound();
+
+        // Verify user's group has permission on this article
+        var userGroups = await _context.UserGroups
+            .Where(ug => ug.UserId == CurrentUserId)
+            .Select(ug => ug.GroupId)
+            .ToListAsync();
+
+        var hasPermission = article.GroupPermissions.Any(gp => userGroups.Contains(gp.GroupId));
+        var isGlobalAdmin = User.IsInRole("global_admin");
+
+        if (!hasPermission && !isGlobalAdmin)
+            return Forbid("You don't have permission to publish this article.");
+
+        // Approve the article
+        article.Status = "published";
+        article.PublishedAt = DateTime.UtcNow;
         article.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();

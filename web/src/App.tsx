@@ -9,6 +9,7 @@ import ArticleView from './pages/articles/ArticleView';
 import ChangePasswordPage from './pages/settings/ChangePasswordPage';
 import ProfilePage from './pages/settings/ProfilePage';
 import GlobalAdminDashboard from './pages/admin/AdminDashboard';
+import GroupAdminDashboard from './pages/admin/GroupAdminDashboard';
 import UserManagement from './pages/admin/UserManagement';
 import GroupTreeManager from './pages/admin/GroupTreeManager';
 import { useAuthStore } from './stores/authStore';
@@ -76,7 +77,7 @@ function App() {
             path="/admin/group/*"
             element={
               <ProtectedRoute require={['admin', 'global_admin']}>
-                <div className="p-8">Group Admin Dashboard (coming soon)</div>
+                <GroupAdminDashboard></GroupAdminDashboard>
               </ProtectedRoute>
             }
           />

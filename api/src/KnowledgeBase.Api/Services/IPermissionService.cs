@@ -11,4 +11,5 @@ public interface IPermissionService
     
     /// <summary>Checks if a user can access a specific article.</summary>
     Task<bool> CanAccessArticleAsync(ApplicationDbContext context, int articleId, int tenantId, int userId);
+    Task<bool> CanGroupAccessArticleAsync(ApplicationDbContext context, int articleId, int groupId);
 }

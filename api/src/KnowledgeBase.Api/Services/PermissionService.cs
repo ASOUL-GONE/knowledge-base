@@ -6,6 +6,20 @@ namespace KnowledgeBase.Api.Services;
 
 public class PermissionService : IPermissionService
 {
+    public async Task<bool> CanGroupAccessArticleAsync(
+        ApplicationDbContext context, 
+        int articleId, 
+        int groupId)
+    {
+        var permission = await context.ArticleGroupPermissions
+            .FirstOrDefaultAsync(gp => gp.ArticleId == articleId && gp.GroupId == groupId);
+
+        if (permission == null) return false;
+
+        return permission.PermissionLevel == "view" || 
+            permission.PermissionLevel == "edit" || 
+            permission.PermissionLevel == "admin";
+    }
     public IQueryable<Article> GetVisibleArticlesForUser(
         ApplicationDbContext context, 
         int tenantId, 
