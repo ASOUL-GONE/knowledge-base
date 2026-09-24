@@ -7,4 +7,5 @@ public interface IDocxProcessor
     
     /// <summary>Computes MD5 checksum of a DOCX file.</summary>
     Task<string> ComputeChecksumAsync(Stream docxStream);
+    Task<string> ExtractHtmlWithImagesAsync(Stream docxStream, string fileName, int articleId);
 }

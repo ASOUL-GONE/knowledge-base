@@ -84,8 +84,10 @@ builder.Services.AddAuthorization();
 // DOCX Storage Path
 builder.Configuration["Files:StoragePath"] = Path.Combine(Directory.GetCurrentDirectory(), "..", "uploads");
 
-// Logging
+// Logging - ENABLE DEBUG LEVEL FOR CONSOLE OUTPUT
 Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Debug()                    
+    .WriteTo.Console()                      
     .ReadFrom.Configuration(builder.Configuration)
     .CreateLogger();
 builder.Host.UseSerilog();

@@ -57,7 +57,12 @@ export default function ArticleView() {
         )}
 
         <div
-          className="prose prose-purple max-w-none"
+          className="article-content"
+          style={{ 
+            fontFamily: 'inherit',
+            lineHeight: '1.6',
+            color: '#333'
+          }}
           dangerouslySetInnerHTML={{ __html: htmlContent || '<p>No content available</p>' }}
         />
 

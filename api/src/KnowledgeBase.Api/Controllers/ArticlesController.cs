@@ -283,8 +283,7 @@ public class ArticlesController : ControllerBase
         // Process DOCX to HTML
         if (article.DocxChecksum != checksum)
         {
-            var html = await _docxProcessor.ExtractHtmlFromDocxAsync(fileStream, documentFile.FileName);
-            
+            var html = await _docxProcessor.ExtractHtmlWithImagesAsync(fileStream, documentFile.FileName, article.Id);            
             _logger.LogInformation("HTML extracted: {Length} characters", html.Length);
 
             article.HtmlContentCache = html;
@@ -407,23 +406,6 @@ public class ArticlesController : ControllerBase
     }
 
     #region Helpers
-
-    private async Task<string> ProcessDocxFileAsync(int articleId, IFormFile file)
-    {
-        try
-        {
-            await using var stream = file.OpenReadStream();
-            var html = await _docxProcessor.ExtractHtmlFromDocxAsync(stream, file.FileName);
-
-            _logger.LogInformation("HTML extracted for article {ArticleId}: {Chars} characters", articleId, html.Length);
-            return html;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to process DOCX for article {ArticleId}", articleId);
-            throw;
-        }
-    }
 
     private async Task<string> ComputeFileChecksumAsync(IFormFile file)
     {
