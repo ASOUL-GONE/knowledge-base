@@ -5,7 +5,6 @@ A secure, multi-tenant knowledge management platform where administrators can or
 ## Features (Current)
 
 **Authentication** - JWT-based login/logout  
-**Multi-Tenancy** - Complete tenant isolation at database level  
 **User Management** - CRUD operations, role assignment (user/admin/global_admin)  
 **Organization Groups** - Hierarchical group structure for permissions  
 **Org Structure Import** - Bulk import/deploy via JSON  
@@ -19,7 +18,6 @@ A secure, multi-tenant knowledge management platform where administrators can or
 - **Auth**: JWT Bearer tokens
 - **Validation**: FluentValidation
 - **Documentation**: Swagger/OpenAPI
-- **File Processing**: DOCX → HTML conversion (coming soon)
 
 ---
 
